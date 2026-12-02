@@ -1,136 +1,58 @@
 import { INFO } from "./info.js";
+import { SANS, MONO, W, R, palette, svgResponse } from "./theme.js";
 
 export const config = { runtime: "edge" };
 
+
+const MAIN_W = 495;
+const LINK_W = 135;
+
 export default async function handler(req) {
-  const dark = new URL(req.url).searchParams.get("theme") !== "light";
+  const params = new URL(req.url).searchParams;
+  const dark = params.get("theme") !== "light";
+  const c = palette(dark);
+  const link = params.has("link") ? Number(params.get("link")) : null;
 
-  // ── Design tokens ──────────────────────────────────────────────────────────
-  const c = dark
-    ? {
-        bg: "#000000",
-        bar: "#090514",
-        text: "#ffffff",
-        muted: "#c084fc",
-        dim: "#B694FF",
-        border: "#2d1a47",
-        accent: "#A57AFF",
-        linkBg: "#090514",
-        linkText: "#c084fc",
-        linkBorder: "#2d1a47",
-        ofwColor: "#39d353",
-      }
-    : {
-        bg: "#ffffff",
-        bar: "#faf5ff",
-        text: "#000000",
-        muted: "#6d28d9",
-        dim: "#B694FF",
-        border: "#e9d5ff",
-        accent: "#A57AFF",
-        linkBg: "#faf5ff",
-        linkText: "#6d28d9",
-        linkBorder: "#e9d5ff",
-        ofwColor: "#16a34a",
-      };
+  const H = 112;
+  const PAD = 32;
+  const PH = 38;
+  const PY = (H - PH) / 2;
+  const PW = LINK_W - 22;
 
-  const W = 900;
-  const H = 92;
-  const PAD_X = 28;
-  const STRIP_W = 3; // left accent strip — visual rhyme anchor
+  const pills = INFO.links
+    .map((l, i, a) => {
+      const px = MAIN_W + i * LINK_W;
+      const primary = i === a.length - 1;
+      const fill = primary ? c.text : c.bg;
+      const fg = primary ? c.bg : c.text;
+      return `<rect x="${px + 0.5}" y="${PY + 0.5}" width="${PW}" height="${PH}" rx="${PH / 2}" fill="${fill}" stroke="${primary ? c.text : c.border}"/>
+  <text x="${px + 18}" y="${PY + 24}" font-family="${SANS}" font-size="13" font-weight="600" fill="${fg}">${l.label}</text>
+  <text x="${px + PW - 14}" y="${PY + 24}" text-anchor="end" font-family="${SANS}" font-size="13" fill="${fg}">↗</text>`;
+    })
+    .join("\n  ");
 
-  const LINKS = INFO.links;
+  const vx = link === null ? 0 : MAIN_W + link * LINK_W;
+  const vw = link === null ? MAIN_W : LINK_W;
 
-  const TAG_H = 26;
-  const TAG_Y = 52;
-
-  // Build pill links
-  let currentX = PAD_X + STRIP_W + 4;
-  const linkPills = LINKS.map((link) => {
-    // Pill width based on label length, generously padded
-    const pW = link.label.length * 7.2 + 30;
-    const cx = currentX;
-    const el = `
-    <a href="${link.url}" target="_blank">
-      <!-- Pill shape (rx=13 — rhymes with badge rx=9 in header) -->
-      <rect x="${cx}" y="${TAG_Y}" width="${pW}" height="${TAG_H}" rx="13"
-            fill="${c.linkBg}" stroke="${c.linkBorder}" stroke-width="0.5"/>
-      <!-- Accent dot prefix (visual rhyme: badge dot in header, bullet dots in profile) -->
-      <circle cx="${cx + 11}" cy="${TAG_Y + 13}" r="2.5" fill="${c.accent}" opacity="0.65"/>
-      <text x="${cx + 22 + (pW - 22) / 2}" y="${TAG_Y + 17}" text-anchor="middle"
-            font-family="'Courier New', Consolas, monospace"
-            font-size="10" font-weight="700"
-            fill="${c.linkText}" letter-spacing="0.5">${link.label}</text>
-    </a>`;
-    currentX += pW + 10;
-    return el;
-  }).join("");
-
-  const OFW_DOT_X = currentX + 14;
-  const BRAND_X = W - PAD_X - 1;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${H}" viewBox="${vx} 0 ${vw} ${H}">
 <defs>
-  <clipPath id="fc"><rect x="0" y="-20" width="${W}" height="${H + 20}" rx="8"/></clipPath>
-  <!-- Gradient on title bar: solid left → fades to bg right (depth — mirrors header) -->
-  <linearGradient id="fBarGrad" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0%"   stop-color="${c.bar}"/>
-    <stop offset="100%" stop-color="${c.bg}"/>
-  </linearGradient>
+  <clipPath id="sheet"><rect y="${-R * 2}" width="${W}" height="${H + R * 2}" rx="${R}"/></clipPath>
 </defs>
 <style>
-  @keyframes pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-  .ofw-dot { animation: pulse 2.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+  .pulse { animation: pulse 2.2s ease-in-out infinite; }
 </style>
-<g clip-path="url(#fc)">
-
-  <!-- Base background -->
+<g clip-path="url(#sheet)">
   <rect width="${W}" height="${H}" fill="${c.bg}"/>
-
-  <!-- ── TITLE BAR ──────────────────────────────────────────────────────── -->
-  <rect width="${W}" height="34" fill="url(#fBarGrad)"/>
-  <rect y="34" width="${W}" height="0.5" fill="${c.border}" opacity="0.6"/>
-
-  <!-- Mac traffic-light dots (visual rhyme — mirrors header exactly) -->
-  <circle cx="22" cy="17" r="4.5" fill="#ff5f57"/>
-  <circle cx="38" cy="17" r="4.5" fill="#febc2e"/>
-  <circle cx="54" cy="17" r="4.5" fill="#28c840"/>
-  <text x="74" y="21"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="11" font-weight="600"
-        fill="${c.dim}" letter-spacing="0">connect  ·  collaborate  ·  build</text>
-
-  <!-- ── LINK PILLS ────────────────────────────────────────────────────── -->
-  ${linkPills}
-
-  <!-- ── OFW STATUS (pulsing dot — visual rhyme with badge dot in header) -->
-  <circle cx="${OFW_DOT_X}" cy="${TAG_Y + 13}" r="4" fill="${c.ofwColor}" class="ofw-dot"/>
-  <text x="${OFW_DOT_X + 13}" y="${TAG_Y + 17}"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="10.5" font-weight="700"
-        fill="${c.ofwColor}" letter-spacing="0">OFW</text>
-
-  <!-- ── BRAND NAME (typography rhyme — mirrors hero name in header) ────── -->
-  <text x="${BRAND_X}" y="${TAG_Y + 17}" text-anchor="end"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="12" font-weight="800"
-        fill="${c.text}" letter-spacing="0.5">${INFO.name}</text>
-
-  <!-- ── LEFT ACCENT STRIP (visual rhyme anchor — on every card) ──────── -->
-  <rect x="0" y="0" width="${STRIP_W}" height="${H}" fill="${c.accent}" opacity="0.7"/>
-
-  <!-- Card border -->
-  <rect x="${W - 1}" y="0" width="1" height="${H}" fill="${c.border}"/>
-  <rect y="0" width="${W}" height="1" fill="${c.border}"/>
-  <rect y="${H - 1}" width="${W}" height="1" fill="${c.border}"/>
-
+  <text x="${PAD}" y="${PY + 14}" font-family="${SANS}" font-size="20" font-weight="700" letter-spacing="-0.5" fill="${c.text}">Let's build something together<tspan fill="${c.accent}">.</tspan></text>
+  <circle cx="${PAD + 4}" cy="${PY + 34}" r="3.5" fill="${c.ok}" class="pulse"/>
+  <text x="${PAD + 16}" y="${PY + 38}" font-family="${MONO}" font-size="11" letter-spacing="2" fill="${c.muted}">OFW  ·  CONNECT · COLLABORATE · BUILD</text>
+  ${pills}
 </g>
+<!-- sheet border: open at the top so it joins the card above -->
+<path d="M0.5 0 V${H - R - 0.5} A${R - 0.5} ${R - 0.5} 0 0 0 ${R + 0.5} ${H - 0.5} H${W - R - 0.5} A${R - 0.5} ${R - 0.5} 0 0 0 ${W - 0.5} ${H - R - 0.5} V0" fill="none" stroke="${c.border}"/>
+<line x1="0" y1="0.5" x2="${W}" y2="0.5" stroke="${c.border}"/>
 </svg>`;
 
-  return new Response(svg, {
-    headers: {
-      "Content-Type": "image/svg+xml",
-      "Cache-Control": "public, max-age=0, must-revalidate",
-    },
-  });
+  return svgResponse(svg);
 }

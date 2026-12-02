@@ -1,14 +1,5 @@
-/**
- * =============================================================================
- * CENTRAL PROFILE CONFIGURATION (info.js)
- * =============================================================================
- * Edit this single file to update your personal details, bio, tech stack,
- * social links, and terminal status across all your README cards.
- * =============================================================================
- */
 
 export const INFO = {
-  // ── Personal Identification & Subtitles ─────────────────────────────────────
   /**  full display name shown in the Header card */
   name: "Muhammad Irfan",
 
@@ -30,10 +21,9 @@ export const INFO = {
   /** Open-for-work status text shown in the header badge (keeps green theme) */
   statusBadge: "🫠 LET ME COOK",
 
-  // ── Header Terminal Typing Animation Lines ──────────────────────────────────
+
   /**
    * Animated lines that cycle continuously in the Header card.
-   * Add or modify lines here. Keep line length reasonable for optimal rendering.
    */
   typingLines: [
     ">_Staging Automation: Python | Django | React | REST APIs",
@@ -41,10 +31,8 @@ export const INFO = {
     ">_Pipeline Status: Building real projects, ignoring tutorials...",
   ],
 
-  // ── About & Bio Section ─────────────────────────────────────────────────────
   /**
    * Main bold headline shown at the top of the ABOUT section in the Profile card.
-   * Split into 2 short lines for optimal visual balance.
    */
   headlineLine1: "I build robust web systems from the database up —",
   headlineLine2: "scalability first, clean code always.",
@@ -65,14 +53,6 @@ export const INFO = {
   ],
 
   /**
-   * Bullet summary list shown at the bottom of the ABOUT section.
-   */
-  bulletList: [
-    "Django · REST APIs · SQL Databases",
-    "React · Tailwind CSS · JavaScript · Git",
-  ],
-
-  /**
    * Small tag pills shown at the bottom right of the Github Stats card.
    */
   tagBadges: {
@@ -80,19 +60,15 @@ export const INFO = {
     secondary: "IST · IN",
   },
 
-  // ── Technologies & Frameworks Grid ──────────────────────────────────────────
   /**
-   * The 10 technologies displayed in the 2-row grid on the Skills & Stack cards.
-   * Order matters: First 5 items form Row 1, next 5 items form Row 2.
+   * Technologies shown as chips under ABOUT in the Profile card.
    */
   technologies: [
-    // Row 1
     "Python",
     "Django",
     "React",
     "JavaScript",
     "Tailwind",
-    // Row 2
     "MySQL",
     "REST API",
     "HTML",
@@ -100,14 +76,12 @@ export const INFO = {
     "Git",
   ],
 
-  // ── Language Metrics Exclusions ─────────────────────────────────────────────
   /**
    * Lowercase names of languages to exclude from GitHub language metrics tracking.
    * e.g., ['shell', 'typescript'] prevents shell scripts or unused languages from diluting metrics.
    */
   excludedLanguages: ["shell", "typescript"],
 
-  // ── Social & Portfolio Links ────────────────────────────────────────────────
   /**
    * Links displayed as interactive pills in the Footer card.
    */

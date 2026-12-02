@@ -1,4 +1,5 @@
 import { INFO } from "./info.js";
+import { SANS, MONO, W, palette, escapeXml, label, svgResponse } from "./theme.js";
 
 export const config = { runtime: "edge" };
 
@@ -36,7 +37,6 @@ async function fetchStats() {
   };
   const hdrs = token ? { ...base, Authorization: `Bearer ${token}` } : base;
 
-  // ── GraphQL (authenticated) ────────────────────────────────────────────────
   if (token) {
     const q = `{user(login:"${USERNAME}"){
       repositories(first:100,ownerAffiliations:OWNER,isFork:false,orderBy:{field:PUSHED_AT,direction:DESC}){nodes{
@@ -87,7 +87,6 @@ async function fetchStats() {
     }
   }
 
-  // ── REST (unauthenticated) ─────────────────────────────────────────────────
   try {
     const [rR, pR, iR, cR] = await Promise.allSettled([
       fetch(
@@ -159,224 +158,109 @@ async function fetchStats() {
 
 export default async function handler(req) {
   const dark = new URL(req.url).searchParams.get("theme") !== "light";
+  const c = palette(dark);
+  const { stars, commits, prs, langs, recentRepo } = await fetchStats();
 
-  // ── Design tokens ──────────────────────────────────────────────────────────
-  const c = dark
-    ? {
-        bg: "#000000",
-        bg2: "#05030a",
-        bg3: "#090514",
-        text: "#ffffff",
-        muted: "#c084fc",
-        dim: "#B694FF",
-        border: "#2d1a47",
-        border2: "#1e1130",
-        accent: "#A57AFF",
-        statVal: "#c084fc",
-        tagABg: "#2e1065",
-        tagAFg: "#c084fc",
-        tagBBg: "#1e1130",
-        tagBFg: "#a855f7",
-      }
-    : {
-        bg: "#ffffff",
-        bg2: "#faf5ff",
-        bg3: "#f3e8ff",
-        text: "#000000",
-        muted: "#6d28d9",
-        dim: "#B694FF",
-        border: "#e9d5ff",
-        border2: "#d8b4fe",
-        accent: "#A57AFF",
-        statVal: "#6d28d9",
-        tagABg: "#f3e8ff",
-        tagAFg: "#7c3aed",
-        tagBBg: "#faf5ff",
-        tagBFg: "#6d28d9",
-      };
+  const P = 32;
+  const DIV = 470; // column split
+  const RX = DIV + P;
+  const RW = W - RX - P; // right column inner width
 
-  const stats = await fetchStats();
-  const { stars, commits, prs, issues, langs, recentRepo } = stats;
+  let y = 78;
+  let left = `<text x="${P}" y="${y}" font-family="${SANS}" font-size="17" font-weight="600" fill="${c.text}">${escapeXml(INFO.headlineLine1)}</text>`;
+  y += 24;
+  left += `<text x="${P}" y="${y}" font-family="${SANS}" font-size="17" font-weight="600" fill="${c.accent}">${escapeXml(INFO.headlineLine2)}</text>`;
+  y += 34;
+  INFO.aboutParagraphs.forEach((t) => {
+    if (t) left += `<text x="${P}" y="${y}" font-family="${SANS}" font-size="13.5" fill="${c.muted}">${escapeXml(t)}</text>`;
+    y += t ? 21 : 12;
+  });
 
-  // ── Layout constants ────────────────────────────────────────────────────────
-  const W = 900;
-  const PAD_X = 24;
-  const STRIP_W = 3; // left accent strip — visual rhyme anchor
-  const DIVX = 456; // column split x
-  const L_X = PAD_X;
-  const R_X = DIVX + PAD_X;
-  const R_END = W - PAD_X;
+  // tech chips, wrapped to column width
+  y += 10;
+  let cx = P;
+  const CH = 26;
+  INFO.technologies.forEach((t) => {
+    const w = t.length * 7 + 22;
+    if (cx + w > DIV - P) {
+      cx = P;
+      y += CH + 8;
+    }
+    left += `<rect x="${cx + 0.5}" y="${y + 0.5}" width="${w}" height="${CH}" rx="6" fill="${c.chipBg}" stroke="${c.border}"/>
+  <text x="${cx + 0.5 + w / 2}" y="${y + 17.5}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="${c.chipFg}">${escapeXml(t)}</text>`;
+    cx += w + 8;
+  });
+  const leftBottom = y + CH + 36;
 
-  // Section header baseline / underline
-  const SEC_Y = 16;
-  const UND_Y = 24;
-
-  // ── LEFT: ABOUT ─────────────────────────────────────────────────────────────
-  const ABOUT_LINES = [
-    { text: INFO.headlineLine1, bold: true },
-    { text: INFO.headlineLine2, bold: true },
-    { text: null },
-    ...INFO.aboutParagraphs.map((text) =>
-      text ? { text, bold: false } : { text: null },
-    ),
+  const GY = 60, GH = 88, CW = RW / 3;
+  const STATS = [
+    ["STARS", stars, c.star],
+    ["COMMITS", commits, c.commit],
+    ["PULL REQS", prs, c.pr],
   ];
-
-  const L_H = 15;
-  const L_SY = UND_Y + 20;
-
-  const aboutSVG = ABOUT_LINES.map((line, i) => {
-    if (!line.text) return "";
-    const y = L_SY + i * L_H;
-    return `<text x="${L_X}" y="${y}"
-      font-family="'Courier New', Consolas, monospace"
-      font-size="${line.bold ? 12.5 : 11}" font-weight="${line.bold ? "700" : "400"}"
-      fill="${line.bold ? c.text : c.muted}">${line.text}</text>`;
+  let right = `<rect x="${RX + 0.5}" y="${GY + 0.5}" width="${RW - 1}" height="${GH}" rx="8" fill="${c.surface}" stroke="${c.border}"/>`;
+  right += STATS.map(([l, v, col], i) => {
+    const x = RX + i * CW;
+    return `${i ? `<line x1="${x + 0.5}" y1="${GY}" x2="${x + 0.5}" y2="${GY + GH}" stroke="${c.border}"/>` : ""}
+  <rect x="${x + 16}" y="${GY + 20}" width="7" height="7" rx="2" fill="${col}"/>
+  <text x="${x + 30}" y="${GY + 28}" font-family="${MONO}" font-size="10" letter-spacing="1.5" fill="${c.muted}">${l}</text>
+  <text x="${x + 16}" y="${GY + 68}" font-family="${SANS}" font-size="30" font-weight="700" letter-spacing="-1" fill="${col}">${escapeXml(v)}</text>`;
   }).join("\n");
 
-  const ABOUT_BOTTOM = L_SY + ABOUT_LINES.length * L_H + 16;
+  // latest push row
+  const LY = GY + GH + 10, LH = 42;
+  right += `
+  <rect x="${RX + 0.5}" y="${LY + 0.5}" width="${RW - 1}" height="${LH}" rx="8" fill="${c.surface}" stroke="${c.border}"/>
+  <text x="${RX + 16}" y="${LY + 26}" font-family="${MONO}" font-size="10" letter-spacing="1.5" fill="${c.muted}">LATEST PUSH</text>
+  <text x="${RX + RW - 16}" y="${LY + 26.5}" text-anchor="end" font-family="${MONO}" font-size="13" font-weight="600" fill="${c.accent}">${escapeXml(recentRepo)} ↗</text>`;
 
-  // Bullet list below about text — dot prefix (visual rhyme with badge dot)
-  const BUL_Y1 = ABOUT_BOTTOM;
-  const BUL_Y2 = BUL_Y1 + 16;
-
-  // ── RIGHT: GITHUB STATS CARD ─────────────────────────────────────────────
-  const STAT_ROWS = [
-    { label: "Total Stars", value: stars, icon: "★", color: "#ffbd2e" },     // Yellow
-    { label: "Total Commits", value: commits, icon: "↑", color: "#39d353" }, // Green
-    { label: "Pull Requests", value: prs, icon: "⇄", color: "#4493E9" },     // Blue
-    { label: "Recent Commit", value: recentRepo, icon: "@", color: "#c084fc" }, // Purple
-  ];
-
-  const CARD_X = DIVX;
-  const CARD_Y = 0;
-  const CARD_W = W - CARD_X;
-  const S_SY = UND_Y + 14;
-  const S_ROW_H = 43; 
-
-  const statsSVG = STAT_ROWS.map(({ label, value, icon, color }, i) => {
-    const ry = S_SY + i * S_ROW_H;
-    const isLast = i === STAT_ROWS.length - 1;
-    return `
-  <!-- stat row ${i} -->
-  <text x="${R_X}" y="${ry + 14}"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="10" fill="${color}">${icon}</text>
-  <text x="${R_X + 16}" y="${ry + 14}"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="10" fill="${color}">${label}</text>
-  <!-- Stat value with optional glow (depth — makes numbers feel luminous in dark) -->
-  ${
-    dark
-      ? `<text x="${R_END}" y="${ry + 14}" text-anchor="end"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="20" font-weight="700" fill="${color}"
-        filter="url(#numGlow)">${value}</text>`
-      : ""
-  }
-  <text x="${R_END}" y="${ry + 14}" text-anchor="end"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="20" font-weight="700" fill="${color}">${value}</text>`;
+  const BY = LY + LH + 46;
+  const totPct = langs.reduce((a, l) => a + l.pct, 0) || 1;
+  const gaps = (langs.length - 1) * 3;
+  let bx = RX;
+  const segs = langs.map((l) => {
+    const w = (l.pct / totPct) * (RW - gaps);
+    const el = `<rect x="${bx}" y="${BY}" width="${Math.max(w, 2)}" height="6" rx="2" fill="${LANG_COLORS[l.name] || LANG_COLORS.default}"/>`;
+    bx += w + 3;
+    return el;
   }).join("");
+  const legend = langs.map((l, i) => {
+    const lx = RX + (i % 2) * (RW / 2);
+    const ly = BY + 30 + Math.floor(i / 2) * 22;
+    return `<rect x="${lx}" y="${ly - 8}" width="8" height="8" rx="2" fill="${LANG_COLORS[l.name] || LANG_COLORS.default}"/>
+  <text x="${lx + 16}" y="${ly}" font-family="${SANS}" font-size="12.5" fill="${c.text}">${escapeXml(l.name)}<tspan dx="6" font-family="${MONO}" font-size="11" fill="${c.muted}">${l.pct}%</tspan></text>`;
+  }).join("\n");
+  right += `
+  ${label(c, RX, BY - 16, "03", "LANGUAGES")}
+  ${segs}
+  ${legend}`;
+  const rightBottom = BY + 30 + Math.ceil(langs.length / 2) * 22 + 60;
 
-  const STATS_BOTTOM = S_SY + STAT_ROWS.length * S_ROW_H;
+  const H = Math.max(leftBottom, rightBottom);
 
-  // Meta tags below stats
-  const TAG_Y = STATS_BOTTOM + 10;
-  const TAG_H = 20;
-
-  const metaSVG = `
-  <rect x="${R_END - 186}" y="${TAG_Y}" width="88" height="${TAG_H}" rx="10"
-        fill="${c.tagABg}" stroke="${c.border}" stroke-width="0.5"/>
-  <text x="${R_END - 142}" y="${TAG_Y + 13}" text-anchor="middle"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="9.5" font-weight="700" fill="${c.tagAFg}">${INFO.tagBadges.primary}</text>
-  <rect x="${R_END - 88}" y="${TAG_Y}" width="${TAG_H}" rx="10"
-        fill="${c.tagBBg}" stroke="${c.border}" stroke-width="0.5"/>
-  <text x="${R_END - 44}" y="${TAG_Y + 13}" text-anchor="middle"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="9.5" font-weight="700" fill="${c.tagBFg}">${INFO.tagBadges.secondary}</text>`;
-
-  const H = Math.max(BUL_Y2 + 20, TAG_Y + TAG_H + 20);
+  let tx = RX;
+  right += [INFO.tagBadges.primary, INFO.tagBadges.secondary].map((t) => {
+    const w = t.length * 7 + 26;
+    const el = `<rect x="${tx + 0.5}" y="${H - 58.5}" width="${w}" height="26" rx="13" fill="${c.bg}" stroke="${c.border}"/>
+  <text x="${tx + 0.5 + w / 2}" y="${H - 41.5}" text-anchor="middle" font-family="${MONO}" font-size="11" fill="${c.muted}">${escapeXml(t)}</text>`;
+    tx += w + 8;
+    return el;
+  }).join("\n");
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-<defs>
-  <clipPath id="pc"><rect width="${W}" height="${H}"/></clipPath>
-  <!-- Number glow filter (depth — only applied in dark mode) -->
-  <filter id="numGlow" x="-40%" y="-60%" width="180%" height="220%">
-    <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur"/>
-    <feMerge>
-      <feMergeNode in="blur"/>
-      <feMergeNode in="SourceGraphic"/>
-    </feMerge>
-  </filter>
-  <!-- Column divider gradient: solid top → transparent bottom (depth) -->
-  <linearGradient id="divGrad" x1="0" x2="0"
-                  gradientUnits="userSpaceOnUse"
-                  y1="${UND_Y}" y2="${H - 12}">
-    <stop offset="0%"   stop-color="${c.accent}" stop-opacity="0.6"/>
-    <stop offset="100%" stop-color="${c.accent}" stop-opacity="0"/>
-  </linearGradient>
-</defs>
-<g clip-path="url(#pc)">
+<rect width="${W}" height="${H}" fill="${c.bg}"/>
+<!-- sheet edges: top hairline + sides, so it joins header above and the gif below -->
+<line x1="0" y1="0.5" x2="${W}" y2="0.5" stroke="${c.border}"/>
+<line x1="0.5" y1="0" x2="0.5" y2="${H}" stroke="${c.border}"/>
+<line x1="${W - 0.5}" y1="0" x2="${W - 0.5}" y2="${H}" stroke="${c.border}"/>
+<line x1="${DIV + 0.5}" y1="0" x2="${DIV + 0.5}" y2="${H}" stroke="${c.border}"/>
 
-  <rect width="${W}" height="${H}" fill="${c.bg}"/>
-  <rect width="${W}" height="0.5" fill="${c.border}"/>
+${label(c, P, 42, "01", "ABOUT")}
+${left}
 
-  <!-- ── LEFT: ABOUT ──────────────────────────────────────────────────── -->
-  <!-- Section label (// prefix — visual rhyme across all cards) -->
-  <text x="${L_X}" y="${SEC_Y}"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="9" font-weight="700" letter-spacing="0.5" fill="${c.dim}">// ABOUT</text>
-  <line x1="${L_X}" y1="${UND_Y}" x2="${DIVX - 20}" y2="${UND_Y}"
-        stroke="${c.border}" stroke-width="0.5"/>
-
-  ${aboutSVG}
-
-  <!-- Divider + bullet list below about text -->
-  <line x1="${L_X}" y1="${BUL_Y1 - 8}" x2="${DIVX - 20}" y2="${BUL_Y1 - 8}"
-        stroke="${c.border2}" stroke-width="0.5"/>
-
-  <!-- Dot bullet (visual rhyme — same dot used in badge, footer links, legend) -->
-  <circle cx="${L_X + 5}" cy="${BUL_Y1 - 1}" r="2.5" fill="${c.accent}" opacity="0.75"/>
-  <text x="${L_X + 16}" y="${BUL_Y1 + 4}"
-        font-family="'Courier New', Consolas, monospace" font-size="11" fill="${c.dim}">${INFO.bulletList[0] || ""}</text>
-
-  <circle cx="${L_X + 5}" cy="${BUL_Y2 - 1}" r="2.5" fill="${c.accent}" opacity="0.75"/>
-  <text x="${L_X + 16}" y="${BUL_Y2 + 4}"
-        font-family="'Courier New', Consolas, monospace" font-size="11" fill="${c.dim}">${INFO.bulletList[1] || ""}</text>
-
-  <!-- ── COLUMN DIVIDER (gradient fade — depth) ───────────────────────── -->
-  <rect x="${DIVX}" y="${UND_Y}" width="1" height="${H - 12 - UND_Y}"
-        fill="url(#divGrad)"/>
-
-  <!-- ── RIGHT: GITHUB STATS ───────────────────────────────────────────── -->
-  <!-- Tinted card background (depth layer — elevation panel) -->
-  <rect x="${CARD_X}" y="${CARD_Y}" width="${CARD_W}" height="${H}"
-        fill="${c.bg2}" opacity="${dark ? "0.6" : "0.5"}"/>
-
-  <!-- Section label -->
-  <text x="${R_X}" y="${SEC_Y}"
-        font-family="'Courier New', Consolas, monospace"
-        font-size="9" font-weight="700" letter-spacing="0.5" fill="${c.dim}">// GITHUB STATS</text>
-  <line x1="${R_X}" y1="${UND_Y}" x2="${R_END}" y2="${UND_Y}"
-        stroke="${c.border}" stroke-width="0.5"/>
-
-  ${statsSVG}
-  ${metaSVG}
-
-  <!-- ── LEFT ACCENT STRIP (visual rhyme anchor — on every card) ────────── -->
-  <rect x="0" y="0" width="${STRIP_W}" height="${H}" fill="${c.accent}" opacity="0.7"/>
-
-  <!-- Borders -->
-  <rect x="${W - 1}" y="0" width="1" height="${H}" fill="${c.border}"/>
-  <rect y="${H - 1}" width="${W}" height="1" fill="${c.border}"/>
-</g>
+${label(c, RX, 42, "02", "GITHUB")}
+${right}
 </svg>`;
 
-  return new Response(svg, {
-    headers: {
-      "Content-Type": "image/svg+xml",
-      "Cache-Control": "public, max-age=0, must-revalidate",
-    },
-  });
+  return svgResponse(svg);
 }
